@@ -13,7 +13,7 @@ public class User {
     @Column(name = "id", nullable = false, updatable = false, length = 10)
     private String id;
 
-    @Column(nullable = false, length = 20)
+    @Column(name ="username", nullable = false, length = 20)
     private String username;
 
     @Column(name = "username_lower", nullable = false, length = 20)
