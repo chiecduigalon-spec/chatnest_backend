@@ -13,8 +13,8 @@ public class Room {
     @Column(name = "password", length = 100) private String passwordHash;
     @Column(name = "max_limit", nullable = false) private int maxSize;
     @Column(name = "status", nullable = false) private String status;
-    @Column(name = "owner_nickname", nullable = false) private String ownerNickname;
-    @Column(name = "creator_id", nullable = false) private String creatorId;
+    @Column(name = "ownerNickname", nullable = false) private String ownerNickname;
+    @Column(name = "creatorId", nullable = false) private String creatorId;
     @Column(name = "created_at", nullable = false) private Instant createdAt = Instant.now();
     @Column(name = "last_activity_at", nullable = false) private Instant lastActiveAt = Instant.now();
 
