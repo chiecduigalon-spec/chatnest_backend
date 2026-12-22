@@ -1,0 +1,99 @@
+@media (max-width: 1000px) {
+  #app-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  #mount-topbar {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .topbar__nav { gap: 2px; }
+
+  .topbar__item {
+    padding: 0 8px;
+  }
+
+  .lobby {
+    padding: 28px 24px;
+  }
+}
+@media (max-width: 720px) {
+  #mount-topbar {
+    gap: 12px;
+  }
+
+  .topbar__nav {
+    overflow-x: auto;
+  }
+
+  .topbar__item {
+    min-width: 40px;
+    padding: 0 10px;
+  }
+
+  .topbar__item span {
+    display: none;
+  }
+
+  #mount-sidebar {
+    padding: 16px 10px;
+  }
+
+  .sidebar__label,
+  .sidebar__version {
+    font-size: 10px;
+  }
+
+  .lobby {
+    padding: 24px 16px;
+  }
+
+  .chat-room {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .participants-panel {
+    display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  #app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--shell-topbar-height) minmax(0, 1fr);
+    grid-template-areas: "topbar" "main";
+  }
+
+  #mount-sidebar {
+    display: none;
+  }
+
+  .topbar__logo {
+    font-size: 16px;
+  }
+
+  .lobby__cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal {
+    padding: 20px;
+  }
+
+  .chat-room__header {
+    padding: 0 12px;
+  }
+
+  .chat-room__feed {
+    padding: 14px;
+  }
+
+  .chat-room__composer {
+    padding: 12px;
+  }
+}

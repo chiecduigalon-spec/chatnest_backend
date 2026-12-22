@@ -1,0 +1,52 @@
+#mount-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--color-border-light);
+  color: var(--color-text-dark-shell);
+  background: var(--color-bg-light-shell);
+}
+
+.topbar__logo {
+  color: var(--color-primary);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.topbar__nav {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.topbar__item {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--button-radius);
+  color: inherit;
+  background: transparent;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.topbar__item:hover,
+.topbar__item--active {
+  color: var(--color-primary);
+  background: #eef2ff;
+}
+
+.topbar__item svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}

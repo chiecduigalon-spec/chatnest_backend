@@ -1,0 +1,25 @@
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/${DB_NAME:chatnest}
+    username: ${DB_USER:chatnest}
+    password: ${DB_PASSWORD:Laptrinhmang12@}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+
+  h2:
+    console:
+      enabled: false
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+  flyway:
+    enabled: true
+
+logging:
+  level:
+    com.chatnest: DEBUG

@@ -1,0 +1,77 @@
+.lobby {
+  min-height: 100%;
+  padding: 32px 48px;
+  background: var(--color-bg-dark-main);
+}
+.lobby__header { margin-bottom: 28px; }
+.lobby__title {
+  margin: 0 0 8px;
+  font-size: 24px;
+  font-weight: 700;
+}
+.lobby__subtitle {
+  margin: 0; color: var(--color-text-muted);
+}
+.lobby__cards {
+  display: grid; gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.action-card {
+  min-height: 230px; display: flex;
+  flex-direction: column; align-items: flex-start;
+  padding: 24px;
+}
+.action-card__icon {
+  width: 44px; height: 44px; display: grid;
+  place-items: center; margin-bottom: 20px;
+  border-radius: 12px; color: var(--color-primary);
+  background: var(--color-bg-icon-box);
+}
+.action-card__title {
+  margin: 0 0 8px; font-size: 16px;
+}
+.action-card__description {
+  flex: 1; margin: 0 0 20px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+.modal-backdrop {
+  position: fixed; inset: 0;
+  z-index: 1000; display: grid; place-items: center;
+  padding: 20px;
+  background: rgb(0 0 0 / 65%);
+}
+.modal {
+  position: relative; width: min(460px, 100%);
+  max-height: min(90vh, 720px); overflow: auto;
+  padding: 24px; border: 1px solid var(--color-border-dark);
+  border-radius: var(--card-radius);
+  background: var(--color-bg-card-surface);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 35%);
+}
+.modal__close {
+  position: absolute; top: 16px; right: 16px;
+}
+.modal__title {
+  margin: 0 36px 20px 0; font-size: 18px;
+}
+.modal__form,
+.form-field {
+  display: flex; flex-direction: column;
+  gap: 12px;
+}
+.form-field label { font-weight: 500; }
+.modal__footer {
+  display: flex; justify-content: flex-end;
+  gap: 12px; margin-top: 24px;
+}
+.room-list { max-height: 240px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.room-list__item {
+  display: flex; align-items: center;
+  justify-content: space-between; gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border-dark);
+}
+.room-list__count {
+  color: var(--color-text-muted); font-size: 12px;
+}

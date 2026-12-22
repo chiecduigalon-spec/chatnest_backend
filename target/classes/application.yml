@@ -1,0 +1,73 @@
+
+# Cấu hình riêng của ứng dụng chat
+
+spring:
+  profiles:
+    active: dev
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
+
+  server:
+  port: 8080
+  forward-headers-strategy: framework
+
+app:
+  upload:
+    dir: uploads
+    max-bytes: 10485760
+
+chatnest:
+  auth:
+    jwt-secret: ${JWT_SECRET:developer-only-secret-change-me-it-must-be-32-bytes-or-more}
+    token-ttl-minutes: 720
+    max-failed-attempts: 5
+    lock-minutes: 10
+
+  cors:
+    allowed-origins: "http://localhost, http://127.0.0.1, http://localhost:8080, http://localhost:5500, http://127.0.0.1:5500, http://192.168.13.102, http://192.168.13.102:8080"
+
+  room:
+    max-size-default: 20
+    max-size-limit: 100
+    max-name-length: 50
+    empty-room-ttl-minutes: 1440
+
+  message:
+    max-length: 500
+    history-size: 50
+    rate-limit-per-second: 5
+
+  nickname:
+    min-length: 2
+    max-length: 20
+
+  sticker:
+    config-file: classpath:stickers.json
+
+  filter:
+    banned-words-file: classpath:banned-words.txt
+
+  websocket:
+    path: /ws/rooms/{roomId}
+    max-text-message-size: 8192
+    idle-timeout-seconds: 300
+    allowed-origins: "http://localhost, http://127.0.0.1, http://localhost:8080, http://localhost:5500, http://127.0.0.1:5500, https://*.lhr.life, https://*.localhost.run"
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  level:
+    org.springframework.web.socket: DEBUG
+    com.chatnest: DEBUG
+

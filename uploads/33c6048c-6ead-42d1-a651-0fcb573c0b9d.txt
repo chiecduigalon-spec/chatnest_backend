@@ -1,0 +1,150 @@
+Socket giao diện lập trình ggg dụng (API)
+
+Mỗi kết nối TCP có 2 đầu, mỗi đầu là một cặp IP/cổng; Server chỉ nhìn thấy IP của bên trực tiếp kết nối tới nó, không thấy xa hơn. Nếu không có proxy thì backend có thể thấy trực tiếp ip của người dùng nó nối trực tiếp với nhau. Nhưng khi có proxy - một tầng trung gian giữa          dùng và backend thì sẽ có 2  kết nối
+người dùng -> proxy
+proxy -> backend
+backend chỉ nhìn thấy ip của proxy. Proxy không chuyển tiếp gói tin, nó nhận kết nối 1 rồi tự mở kết nối 2 vậy nên ip gốc của người dùng sẽ bị mất ở tầng TCP. Bài toán cần giải Proxy biết IP thật (lấy từ socket.getInetAddress() của kết nối 1), nên nó ghi vào request gửi cho backend thông qua khai báo hộ qua header -> backend đọc header để đọc ip và biết người dùng là ai.
+
+Nhiều tầng proxy: X-forwarded-for là một danh sách, mỗi proxy phía sau sẽ nối thêm ip của bên gửi nó vào cuối danh sách. Cách đọc Client -> proxy 1 -> proxy 2 -> lần lượt từ trái qua phải
+
+Vấn đề bảo mật do header (chữ do bên gửi tự viết) có thể làm giả: nếu backend tin vô điều kiện thì kẻ giả IP có thể: né chặn ip, vu oan ip, né giới hạn hệ thống,... có 2 trường hợp xảy ra là
+Kẻ gian vào thẳng backend: không  tin header do header là giả (Ở đây khi người dùng tủy cập web sẽ có 1 ip thật, tuy nhiên kẻ gian có thể sửa lại X-forwarded-for sang ip giả mà không gửi ip thật của mình -> lúc này proxy sẽ nhìn từ 2 phía là ip socket (TCP) và header client gửi, lúc này proxy bỏ ip giả và ghi ip socket thật vạo và backend nhận ip thật đó.
+
+IP socket không thể làm giả đc do đến từ kết nối TCP, Muốn TCP hoàn tất thì gói  trả lời phải về được đúng ip thật của người dùng gửi -> kẻ gian không thể giả ip mà vẫn nhận được phản hồi để chat
+
+Header chỉ là chữ trong nội dung HTTP, ai cũng có thể viết được. Khi bạn nói "gửi backend", thực chất proxy không sửa gói tin cũ, mà tự tạo request mới gửi sang backend qua một kết nối TCP khác, trong đó dòng X-Forwarded-For mang IP socket. Request gốc của kẻ gian không đi tới backend nguyên vẹn.
+
+Request đi qua proxy của mình: do proxy kiểm soát, và có tin cậy header
+-> Có sử dụng tin cậy header: TRUSTED_PROXIES
+
+Proxy phải xóa header cũ trước khi ghi (kể cả các biến thể viết hoa/thường như x-forwarded-for, vì tên header không phân biệt hoa thường).
+Kẻ gian không được vào thẳng backend. Nếu cổng 8080 mở ra ngoài, họ bỏ qua proxy và gửi header giả trực tiếp. Backend chỉ nên nhận kết nối từ proxy (Docker dùng expose, hoặc bind 127.0.0.1), và ClientIpResolver chỉ tin header khi remoteAddr là proxy tin cậy.
+
+=====Ticker và luồng nhắn tin =====
+Ticket là một chuỗi ngẫu nhiên, dùng một lần 30s do server cung cấp sauu khi vào phòng thành công qua REST, chứng minh với websocket rằng người dùng đã kiếm tra mật khẩu và đã được giữ chỗ. WebSocket khác kết nối với REST, server cần biết kết nối WebSocket này thuộc về ai, nếu không có ticket:
+Ai cũng có thể mở thẳng mà không cần kiểm tra mật khẩu hay sức chứa
+Client tự khai nickname -> sender giả
+Gọi join rồi không mở SOcket -> phòng đầy nhưng không có ai
+-> WebSocket chỉ mở khi có ticket hợp lệ, nickname lấy từ ticket truyền đi chứ không lấy client tự khai và vé hết hạn thì người đó rời phòng và chỗ được trả
+-> Nội dung một ticket được lưu trong Ram là một token (24 byte ngẫu nhiên mã hóa base64 chứa roomID, nickaname, và thời hạn sử dụng sinh ra bằng SecureRandom
+
+====Luồng hoạt động====
+Giai đoạn 1: Người dùng join bằng REST (để giữ một chỗ trong phòng)
+	joinRoom() thực hiện kiểm tra thứ tự mật khẩu -> trùng tên -> sức chứa rồi gọi room.tryJoin(nickname). Hàm synchronized vậy nên việc kiểm tra thực hiện tuần tự không bị cắt ngang, 50 vào cùng lúc trong một phòng sức chứa 5 người thì vẫn chỉ có 5 người được nhận và 5 chỗ -> nickname nằm trong members, tức đã giữ được chỗ. Nếu có một số lượng người vào phòng cùng một lúc thì ai nhận được khóa trước sẽ vào phòng trc; thứ tự do hệ điều hành và JVM sắp xếp cho các luồng nên không đảm bảo công bằng nhưng luôn đảm bảo số lượng vượt quá sức chứa. synchronized nghĩa là tại một thời điểm chỉ một luồng được chạy bên trong hàm này cho cùng một phòng. Tomcat xử lý 50 request bằng 50 luồng song song, nhưng khi tới tryJoin của cùng một Room thì họ xếp hàng. Nếu không có khóa sẽ xảy ra lỗi race condition; khóa synchronized biến đọc rồi ghi thành một bước không bị chen ngang nên sẽ không xảy ra tình huống đọc 2 người cùng chiếm một chỗ.
+
+	Nếu một trong 5 người thắng không mở WebSocket (đóng tab, mất mạng), sau 30 giây job releaseExpired trả chỗ. Lúc đó người khác thử join lại sẽ vào được. Server không tự động xếp hàng chờ hay gọi người thứ 6 vào thay.
+	Có công bằng không? Không đảm bảo thứ tự đến trước vào trước. Muốn công bằng thì dùng hàng đợi (xếp theo thời điểm đến, phục vụ lần lượt), đây là tính năng nâng cao.
+Khóa có làm chậm cả hệ thống không? Không. Khóa nằm trên từng Room, nên người vào phòng A không chờ người vào phòng B. Thao tác bên trong rất ngắn (vài phép so sánh) nên hàng chờ ngắn. Phần chậm là BCrypt kiểm tra mật khẩu (~100 ms) thì nằm ngoài khóa và chạy song song.
+Hai người cùng nickname cùng lúc? Cũng được bảo vệ bởi cùng khóa: người đầu OK, người sau NICKNAME_TAKEN.
+	Giới hạn của cách này: synchronized chỉ đúng khi một tiến trình backend duy nhất. Nếu sau này proxy chia tải ra nhiều backend, mỗi backend có Room riêng trong RAM và khóa riêng, nên hai backend có thể cùng cho vào quá sức chứa (và danh sách phòng cũng không đồng bộ). Cần Redis hoặc database để dùng chung. Với đồ án, ghi rõ giới hạn này trong báo cáo, hoặc dùng sticky routing (cùng một phòng luôn về cùng một backend) nếu có làm load balancing.
+	=== Thứ tự luồng đồng thời ===
+	Không có "cùng một thờ điểm" thực sự: Máy chủ chỉ có một đường vào (card mạng, rồi hàng đợi kết nối của hệ điều hành), nên 50 request luôn được xếp thành một chuỗi, dù khoảng cách giữa chúng có thể chỉ vài micro giây. "Cùng lúc" trong thực tế nghĩa là "trong cùng một khoảng rất ngắn", và thứ tự đến server mới là thứ quyết định, không phải thứ tự người dùng bấm nút
+	Các yếu tố ảnh hưởng tới thứ tự các luồng đi tới như:
+
+Thời điểm bấm, độ trễ thiết bị -> xx - xxx ms
+Tóc độ và độ trễ mạng (ping, 4G, wifi, số chặng)
+Gói tin bị mất phải gửi lại (TCP retransmit)
+Kết nối mới hay cũ
+Xử lý ở proxy: hàng đợi, thread, chọn backend (độ trễ ngẫu nhiên)
+Hàng đợi chấp nhận kết nối của hệ điều hành (backlog)
+Tomcat giao request cho luồng nào lúc nào
+Thời gian xử lý trước khi tới khóa: parse JSON, validate, Bcrypt,...
+Ai giành được khóa synchronized trước
+-> ticket được nhận sau khi đã qua khóa và có chỗ tức đã có thứ tự được quyết định
+
+Giai đoạn 2: Handshake WebSocket (đổi vé lấy kết nối)
+	Trình duyệt mở Trình duyệt mở ws://host/ws/rooms/{id}?ticket=.... Bản chất đây là một request HTTP có header Upgrade: websocket, nên Spring cho phép chèn interceptor chạy trước khi chấp nhận kết nối. RoomHandshakeInterceptor làm 3 việc:
+
+Lấy roomId từ đường dẫn và ticket từ query.
+Gọi ticketService.peek(token, roomId): vé phải tồn tại, đúng phòng, chưa hết hạn. Sai một điều kiện là trả 403 và kết nối không được mở.
+Lưu roomId, nickname, ticket, clientIp vào session.getAttributes(), để các hàm sau dùng.
+-> Vì sao handshake chỉ peek (xem) còn việc consume (xóa vé) để sau? Vì handshake còn có thể bị từ chối ở các bước khác (ví dụ sai Origin). Nếu xóa vé sớm mà kết nối không thành công, vé mất mà chỗ vẫn bị giữ. Để vé còn nguyên thì job hết hạn vẫn trả được chỗ.
+
+Giai đoạn 3: Kết nối thành công
+	Trong afterConnectionEstablished:
+
+consume vé: xóa vé khỏi bộ nhớ. Nếu hai kết nối cùng dùng một vé, chỉ một cái consume thành công, cái còn lại bị đóng ngay (POLICY_VIOLATION). Đây là cơ chế "vé dùng một lần".
+Đặt cờ joined = true, cho biết session này đã thật sự vào phòng.
+Bọc session bằng ConcurrentWebSocketSessionDecorator, rồi thêm vào SessionRegistry. Decorator giúp nhiều luồng cùng gửi vào một session không bị lỗi, và ngắt người nhận quá chậm.
+Broadcast USER_JOINED kèm danh sách người trong phòng.
+
+Giai đoạn 4: Nhắn tin
+	Mỗi tin nhắn đi qua handleTextMessage().Trong TH nếu chưa joined thì luồng bị chặn từ session chưa hợp lệ. Rate Limit (mặc định 5 tin/ giây mỗi kết nối). Parse JSON, thiếu type thì báo lỗi. Chuyển tin theo type (Chat_message, typing, Ping). Với Chat-message sẽ kiểm tra rỗng, đến độ dài tin gửi theo codePointCount (1 emoji tính là một ký tự), rồi broadcast.
+	Sender chứa thông tin gửi lên sẽ do server gắn bao gồm nickname lấy từ ticket. Broadcast chỉ đi qua registry..session(roomId) tức là đúng danh sách session của chính phòng đó k lẫn sang phòng khác
+
+Giai đoạn 5: Rời phòng
+
+Người dùng đóng tab, mất mạng hoặc bị ngắt do idle, Spring gọi afterConnectionClosed:
+
+Nếu session chưa từng joined (bị từ chối) thì thoát, không đụng gì tới phòng.
+registry.remove bỏ session khỏi phòng.
+roomService.leaveRoom xóa nickname khỏi members, trả chỗ.
+Broadcast USER_LEFT cho những người còn lại.
+
+Đây là lý do rời phòng gắn với kết nối chứ không cần client gọi API "rời phòng". Client không cần lịch sự báo trước: đóng kết nối là tự rời.
+	Rời phòng thông qua API: người dùng bấm "Rời phòng" -> client gọi delete -> gọi api và server xóa người khỏi phòng. Server chỉ biết người đó rời khi client chủ động báo. Có thể xảy ra sự cố: nếu người dùng đóng tab, tắt máy, mất mạng, hết pin, trình duyệt crash thì client không kịp gọi API. Server không biết, nickname vẫn nằm trong members, phòng thấy "đầy" mà không ai thật sự ở đó. Đây là "người ma".
+
+	Rời phòng gắn với kết nối: có kết nối websocket đang mở là đang ở trong phòng. Kết nối đóng thì rời phòng. Server không cần ai báo, tự nhận biết kết nối đóng và dọn dẹp cả trong TH đột ngột ngắt kết nối giữa chừng.
+
+2. Vì sao server tự biết được kết nối đóng?
+
+WebSocket chạy trên một kết nối TCP luôn mở giữa client và server. Server (Tomcat) liên tục theo dõi kết nối đó. Khi nó đóng, Tomcat gọi hàm afterConnectionClosed của bạn. Các trường hợp kích hoạt: đóng tab - trình duyệt (trình duyệt tự gửi khung đóng (close frame) hoặc đóng TCP; Bấm nút rời phòng trên giao diện; Tắt máy - crash (hệ điều hành đóng TCP giúp, server nhận ra ngay sau đó); Mất mạng, rút dây, vào cùng mất sóng (không có tín hiệu đc gửi, server biết khi gửi tin thất bại hoặc hết idle timeout (300s); idle quá lâu - tomcat tự đóng
+
+===== BROADCAST ====
+	Trong mạng máy tính, broadcast là cách thức truyền tin được gửi từ một điểm đến tất cả các điểm khác trong mạng. Trong trường hợp này broadcast chuyển đến tất cả những thiết bị tham gia trong mạng cục bộ, mà không phải được quy định rõ ràng như máy nhận. Nó nên được giới hạn trong phần riêng của mạng mà không được router chuyển tiếp.
+
+==== Session registry ====
+	Tưởng tượng một tòa nhà có nhiều phòng họp. Ở cửa mỗi phòng có một tờ danh sách ghi: "những ai đang ngồi trong phòng này và số điện thoại của họ".
+
+	Khi ai đó vào phòng, bảo vệ ghi tên và số điện thoại vào tờ danh sách của phòng đó.
+	Khi ai đó ra về, bảo vệ gạch tên khỏi tờ danh sách.
+Khi cần thông báo cho cả phòng, bảo vệ nhìn tờ danh sách của đúng phòng đó rồi gọi điện từng người.
+	Trong đó:
+Phòng họp: Phòng chat (roomId)
+Tờ danh sách cửa phòng: map con của phòng đó
+Số điện thoại một người: websocketSession (đường kết nối để gửi tin tới người đó)
+Ghi tên vào danh sách: vào phòng (add)
+Gạch tên: remove
+Xem danh sách để gọi cả phòng: registry.sessions()
+	
+	Ví dụ: có hai phòng A (An, Bình) và phòng B (Cường):
+Khi An nhắn tin "Xin chào" ở phòng A
+-> Server nhận tin của AN
+-> Server hỏi registry "phòng A có những kết nối nào" -> nhận kết quả An, Bình
+-> Server gửi: "An: Xin chào" cho An và Bình
+-> Cường ở phòng B không nhận được gì, vì server chỉ nhìn danh sách phòng A -> tin nhắn không bị lẫn sang phòng khác
+	Tình huống 2: Dũng vào phòng A -> phòng có An Bình Dũng -> registry.add -> gửi tin nhắn tới cả 3 người
+	Tình huống 3: Bình đóng tab
+Lúc này phòng A chỉ có 2 người An và Dũng -> registry.remove -> tin nhắn không gửi tới Bình nữa vid không còn kết nối
+	Tình huống 4: An và Dũng cùng rời đi hết: xóa danh sách phòng A
+
+=> sử dung 2 Map lồng nhau: cần tìm đúng tờ danh sách của phòng đó (tầng ngoài) rồi tìm đúng người trong tờ đó (tầng trong)
+
+==== Servlet và HTTP request ====
+	Servlet là một lớp java chạy trên máy chủ (web server/ web container) dùng để tiếp nhận yêu cầu http từ client, xử lý và trả về phản hồi động (HTML, XML, JSON,...) -> hoạt động như tầng trung gian giữa trình duyệt và hệ thống phía sau (như cơ sở dữ liệu hoặc dịch vụ khác)
+	Chức năng:
+Nhận và đọc dữ liệu từ client: from HTML, cookie, tham số RRL,...
+Xử lý logic nghiệp vụ: tương tác với database, gọi web service, RMI,...
+Tạo phản hồi động: HTML, XML,... gửi lại trình duyêth
+Quản lý phiên làm việc (session) và cookie
+-> hiệu năng cao hơn CGI vì chạy cùng tiến trình của server và hỗ trợ đa luồng
+-> Độc lập nền tảng
+-> Dễ mở rộng, tích hợp với các thư viện java khác
+-> Servlet tập trung xử lý logic java còn JSP tập trung hiển thị giao diện HTML
+
+	Xử lý yêu cầu HTTP trong Servlet bao gồm các bước:
+Tạo yêu cầu HTTP: người dùng (trình duyệt) gửi yêu cầu http tới máy chủ, được servlet xử lý
+Xử lý yêu cầu: thông qua các phương thức để trích xuất dữ liệu
+Gửi phản hồi
+-> Servlet thường xử lý các yêu cầu HTTP thông qua các phương thức cụ thể kế thừa từ lớp HttpServlet, chẳng hạn như doGet(), doPost(), doDelete(), doHead(), doOptions(), doPut(), và doTrace(), tùy thuộc vào phương thức HTTP của yêu cầu đến.
+
+==== URI, URL, URN ====
+	URI (Uniform Resource Identifier - Định danh tài nguyên thống nhất) là chuỗi ký tự theo một tiêu chuẩn chung, được sử dụng để định danh một tài nguyên bất kỳ trên mạng như website, tệp tin hoặc dịch vụ... Nó không chỉ chỉ ra vị trí mà còn định danh nó. CÓ hai loại URI chính:
+URL (Uniform Resource Locator): xác đhhh tài nguyên bằng vị trí của nó, cung cấp một đường cụ thể để truy cập đến tài nguyên đó
+URN (Unifrom Resource Name) xác định tài nguyên bằng một tên duy nhất không phụ thuộc vào vị trí lưu trữ của tài nguyên.
+
+
+==== Giới hạn số tin mỗi giây ====
+	Hàm allowRate() chặn một kết nối gửi tin quá nhanh (spamm, scripts) -> đầy khung chat và tốn CPU
+
+	Mỗi người dùng có một session riêng, đó là bộ nhớ của từng kết. nối. TIn được đến tuần tự và không có hai luồng chạy đồng thời allowRate trong cùng một session. Trong khoảng chờ gửi tin: ví dụ5 tin sẽ được gửi ở cuối giây 100 và 5 tin ở đầu giây 101. Trong khoảng 0.1s lọt 10 tin -> giải pháp là token bucket

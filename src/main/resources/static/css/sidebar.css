@@ -1,0 +1,55 @@
+#mount-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 24px 16px 16px;
+  border-right: 1px solid var(--color-border-light);
+  color: var(--color-text-dark-shell);
+  background: var(--color-bg-light-shell);
+}
+
+.sidebar__create {
+  width: 100%;
+}
+
+.sidebar__section {
+  min-height: 0;
+  flex: 1;
+}
+
+.sidebar__label {
+  margin: 0 0 12px;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.sidebar__recent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sidebar__room {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--button-radius);
+  color: inherit;
+  background: transparent;
+  text-align: left;
+}
+
+.sidebar__room:hover {
+  background: #f3f4f6;
+}
+
+.sidebar__version {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}

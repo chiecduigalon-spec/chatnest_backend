@@ -1,0 +1,9 @@
+{
+  "packs": [
+    { "id": "cat", "name": "Mèo", "stickers": [
+      { "id": "cat_01", "file": "buon.png", "label": "Mèo vẫy tay" },
+      { "id": "cat_02", "file": "crnm.png", "label": "Mèo cười" } ] },
+    { "id": "dog", "name": "Chó", "stickers": [
+      { "id": "dog_01", "file": "cuoi.png", "label": "Chó vui" } ] }
+  ]
+}
