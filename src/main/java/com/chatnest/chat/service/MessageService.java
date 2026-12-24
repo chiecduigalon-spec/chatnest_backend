@@ -23,7 +23,7 @@ public class MessageService {
     @Transactional
     public Message save( String roomId, String userId, String nickname, String content, String type) {
         String id = UUID.randomUUID().toString();
-        Message msg = new Message(id, roomId, userId, nickname, content, type);
+        Message msg = new Message(id, roomId, userId, nickname, type, content);
         return messageRepo.save(msg);
     }
 

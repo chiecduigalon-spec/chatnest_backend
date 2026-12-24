@@ -66,7 +66,7 @@ public class FileController {
         Room room = roomService.getRoom(roomId);
         String nickname = (nicknameField == null) ? "" : nicknameField.strip();
         boolean member = !nickname.isBlank()
-                && room.getMembers().stream().anyMatch(m -> m.equalsIgnoreCase(nickname));
+                && room.memberList().stream().anyMatch(m -> m.equalsIgnoreCase(nickname));
         if (!member) {
             throw new UnauthorizedException("Bạn chưa tham gia phòng này");
         }
