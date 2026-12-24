@@ -32,13 +32,13 @@ server:
   port: 8080
   forward-headers-strategy: framework
 
-app:
-  auth:
-    require-verified-email: false
-  upload:
-    # Lưu NGOÀI thư mục dự án để Live Server không tải lại trang mỗi lần có file mới
-    dir: ${user.home}/chatnest-uploads
-    max-bytes: 10485760
+# app:
+#   auth:
+#     require-verified-email: false
+#   upload:
+#     # Lưu NGOÀI thư mục dự án để Live Server không tải lại trang mỗi lần có file mới
+#     dir: ${user.home}/chatnest-uploads
+#     max-bytes: 10485760
 
 chatnest:
   auth:
