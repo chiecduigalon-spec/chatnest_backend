@@ -1,4 +1,3 @@
-
 # Cấu hình riêng của ứng dụng chat
 
 spring:
@@ -10,13 +9,35 @@ spring:
       max-file-size: 10MB
       max-request-size: 11MB
 
-  server:
+  # Gửi email xác thực (Gmail). MAIL_USERNAME / MAIL_PASSWORD đọc từ ~/chatnest-secrets.env.
+  # Chưa cấu hình thì chạy chế độ thử: mã xác thực in ra Terminal của backend.
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+# (trước đây khối này bị thụt vào trong "spring:" nên không có hiệu lực)
+server:
   port: 8080
   forward-headers-strategy: framework
 
 app:
+  auth:
+    require-verified-email: false
   upload:
-    dir: uploads
+    # Lưu NGOÀI thư mục dự án để Live Server không tải lại trang mỗi lần có file mới
+    dir: ${user.home}/chatnest-uploads
     max-bytes: 10485760
 
 chatnest:
@@ -55,6 +76,7 @@ chatnest:
     max-text-message-size: 8192
     idle-timeout-seconds: 300
     allowed-origins: "http://localhost, http://127.0.0.1, http://localhost:8080, http://localhost:5500, http://127.0.0.1:5500, https://*.lhr.life, https://*.localhost.run"
+
 management:
   endpoints:
     web:
@@ -70,4 +92,3 @@ logging:
   level:
     org.springframework.web.socket: DEBUG
     com.chatnest: DEBUG
-

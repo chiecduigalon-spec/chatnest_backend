@@ -1,4 +1,4 @@
-import { WS_BASE, BACKEND_BASE, API_BASE } from "../../api/config.js";
+import { WS_BASE, BACKEND_BASE } from "../../api/config.js";
 import { renderRoomView } from "./room.view.js";
 
 const MAX_UPLOAD = 10 * 1024 * 1024; // phải khớp app.upload.max-bytes ở backend
@@ -91,7 +91,7 @@ async function toggleStickerPanel() {
 
 function sendSticker(name) {
   if (ws?.readyState !== WebSocket.OPEN) return;
-  ws.send(JSON.stringify({ type: "STICKER", content: name }));
+  ws.send(JSON.stringify({ type: "STICKER", stickerId: name }));
   const panel = $("sticker-panel");
   if (panel) panel.hidden = true;
 }
@@ -186,46 +186,25 @@ async function uploadAndSend(file) {
 
 // Vẽ một tin (dùng chung cho tin mới và lịch sử)
 function renderChatItem(m) {
-  const cls = m.sender === me ? "mine" : "";
+  // Tin mới từ WebSocket có sender = nickname; tin trong lịch sử có nickname riêng (sender là userId)
+  const who = m.nickname || m.sender;
+  const cls = who === me ? "mine" : "";
   switch (m.type) {
-    case "CHAT_MESSAGE": addLine(m.content, cls, m.sender); break;
-    case "STICKER": addSticker(m.content, cls, m.sender); break;
+    case "CHAT_MESSAGE": addLine(m.content, cls, who); break;
+    case "STICKER": addSticker(m.stickerId || m.content, cls, who); break;
     case "IMAGE":
-    case "FILE": addAttachment(m.type, m.content, cls, m.sender); break;
+    case "FILE": addAttachment(m.type, m.content, cls, who); break;
   }
 }
 
-// async function loadHistory(roomId) {
-//   try {
-//     const res = await fetch(`${BACKEND_BASE}/api/rooms/${encodeURIComponent(roomId)}/messages?limit=50`);
-//     if (!res.ok) return;
-//     const list = await res.json();
-//     list.forEach(renderChatItem);
-//   } catch (err) {
-//     /* không có lịch sử thì bỏ qua, vẫn chat bình thường */
-//   }
-// }
-
-async function loadHistory(roomId, limit = 50) {
+async function loadHistory(roomId) {
   try {
-    const token = localStorage.getItem("token"); // đổi key nếu bạn lưu token bằng tên khác
-    const res = await fetch(`${API_BASE}/api/rooms/${encodeURIComponent(roomId)}/messages?limit=${limit}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
-    });
+    const res = await fetch(`${BACKEND_BASE}/api/rooms/${encodeURIComponent(roomId)}/messages?limit=50`);
     if (!res.ok) return;
-
     const list = await res.json();
-    // Nếu DB trả mới nhất lên đầu thì đảo lại: list.reverse();
-    list.forEach((m) => {
-      const sender = m.nickname || m.sender;
-      if (m.type === "CHAT_MESSAGE") {
-        addLine(m.content, sender === me ? "mine" : "", sender);
-      } else if (m.type === "STICKER") {
-        addSticker(sender, m.stickerId, m.file);
-      }
-    });
+    list.forEach(renderChatItem);
   } catch (err) {
-    console.error("Không tải được lịch sử tin nhắn:", err);
+    /* không có lịch sử thì bỏ qua, vẫn chat bình thường */
   }
 }
 
