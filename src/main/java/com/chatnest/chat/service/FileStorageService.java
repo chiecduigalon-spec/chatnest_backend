@@ -61,7 +61,7 @@ public class FileStorageService {
     private static final int MAX_FILES_PER_ROOM = 200;
     private static final long MAX_BYTES_PER_ROOM = 200L * 1024 * 1024;
 
-    private final Path baseDir;
+    private Path baseDir;
     private final long maxBytes;
     private final JdbcTemplate jdbc;
 
@@ -74,8 +74,18 @@ public class FileStorageService {
     }
 
     @PostConstruct
-    void init() throws IOException {
-        Files.createDirectories(baseDir);
+    void init() {
+        try {
+            Files.createDirectories(baseDir);
+        } catch (IOException e) {
+            log.warn("Không tạo được thư mục {} ({}), chuyển sang /tmp/chatnest-uploads", baseDir, e.getMessage());
+            this.baseDir = Paths.get(System.getProperty("java.io.tmpdir"), "chatnest-uploads").toAbsolutePath().normalize();
+            try {
+                Files.createDirectories(this.baseDir);
+            } catch (IOException ex) {
+                throw new IllegalStateException("Không thể tạo thư mục lưu file tạm", ex);
+            }
+        }
         log.info("Thư mục lưu file tải lên: {}", baseDir);
     }
 
