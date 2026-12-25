@@ -17,6 +17,10 @@ public record WsMessage(
         return new WsMessage("CHAT_MESSAGE", sender, content, null, Instant.now(), null);
     }
 
+    public static WsMessage attachment(String kind, String sender, String content) {
+        return new WsMessage(kind, sender, content, null, Instant.now(), null);
+    }
+
      public static WsMessage sticker(String sender, String stickerId) {
         return new WsMessage("STICKER", sender, null, null, Instant.now(), stickerId);
     }

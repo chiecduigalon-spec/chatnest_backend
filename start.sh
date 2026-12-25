@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 set -e
 
 # 1. Chạy Spring Boot backend ở cổng 8080 (chạy nền)

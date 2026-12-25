@@ -9,7 +9,8 @@ public class HttpRequest {
     public final Map<String, String> headers = new LinkedHashMap<>();   // khóa viết thường
     public byte[] body = new byte[0];
     private static long limitFor(String path) {
-            return path.startsWith("/api/files") ? 10L * 1024 * 1024 : 1L * 1024 * 1024;
+            // Upload là POST /api/rooms/{roomId}/files: 11MB = file 10MB + phần bao multipart
+            return path.matches("/api/rooms/[^/]+/files(\\?.*)?") ? 11L * 1024 * 1024 : 1L * 1024 * 1024;
         }
 
     public static HttpRequest parse(InputStream in) throws IOException {

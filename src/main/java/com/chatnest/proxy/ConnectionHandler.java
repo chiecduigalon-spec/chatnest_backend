@@ -19,9 +19,21 @@ public class ConnectionHandler implements Runnable {
             InputStream cin = client.getInputStream();
             OutputStream cout = client.getOutputStream();
 
-            HttpRequest req = HttpRequest.parse(cin);
+            HttpRequest req;
+            try {
+                req = HttpRequest.parse(cin);
+            } catch (PayloadTooLarge e) {
+                status = 413; respond(cout, 413, "Payload Too Large");
+                client.shutdownOutput();
+                byte[] skip = new byte[8192];                       // đọc bỏ tối đa ~20MB để client kịp nhận 413
+                for (int i = 0, n = 0; i < 20 * 1024 * 1024 && (n = cin.read(skip)) != -1; i += n) { }
+                return;
+            }
             if (req == null) return;
             reqLine = req.method + " " + req.path;
+            boolean trustedPeer = isInternal(client.getInetAddress());
+            if (trustedPeer) ip = realIp(req, ip);                  // đứng sau load balancer của Render
+            String proto = trustedPeer && "https".equalsIgnoreCase(req.headers.get("x-forwarded-proto")) ? "https" : "http";
 
             if (!limiter.allow(ip)) {                               // 17
                 status = 429; respond(cout, 429, "Too Many Requests"); return;
@@ -33,7 +45,7 @@ public class ConnectionHandler implements Runnable {
                 upstream.connect(new InetSocketAddress(be.host, be.port), 5_000);
                 upstream.setSoTimeout(30_000);
                 OutputStream uout = upstream.getOutputStream();
-                writeRequest(uout, req, ip);                        // 12: chuyển tiếp
+                writeRequest(uout, req, ip, proto);                 // 12: chuyển tiếp
 
                 if (req.isWebSocketUpgrade()) {                     // 14
                     status = 101;
@@ -52,8 +64,19 @@ public class ConnectionHandler implements Runnable {
         }
     }
 
-    /** Ghi request sang backend. GHI ĐÈ X-Forwarded-For bằng IP socket (không tin giá trị client gửi). */
-    private void writeRequest(OutputStream out, HttpRequest r, String clientIp) throws IOException {
+    /** Kết nối đến từ mạng nội bộ (load balancer) thì mới tin các header do nó gắn. */
+    private static boolean isInternal(java.net.InetAddress a) {
+        return a.isLoopbackAddress() || a.isSiteLocalAddress();
+    }
+
+    /** IP thật của người dùng: Render đi qua Cloudflare, header CF-Connecting-IP do Cloudflare gắn. */
+    private static String realIp(HttpRequest r, String fallback) {
+        String cf = r.headers.get("cf-connecting-ip");
+        return cf != null && cf.matches("[0-9a-fA-F:.]{2,45}") ? cf : fallback;
+    }
+
+    /** Ghi request sang backend. GHI ĐÈ X-Forwarded-For / Proto bằng giá trị proxy đã kiểm tra. */
+    private void writeRequest(OutputStream out, HttpRequest r, String clientIp, String proto) throws IOException {
         StringBuilder sb = new StringBuilder(r.method + " " + r.path + " " + r.version + "\r\n");
         for (var e : r.headers.entrySet()) {
             String k = e.getKey();
@@ -61,7 +84,7 @@ public class ConnectionHandler implements Runnable {
             sb.append(k).append(": ").append(e.getValue()).append("\r\n");
         }
         sb.append("X-Forwarded-For: ").append(clientIp).append("\r\n");
-        sb.append("X-Forwarded-Proto: http\r\n");
+        sb.append("X-Forwarded-Proto: ").append(proto).append("\r\n");
         if (!r.isWebSocketUpgrade()) sb.append("Connection: close\r\n");
         sb.append("\r\n");
         out.write(sb.toString().getBytes("ISO-8859-1"));

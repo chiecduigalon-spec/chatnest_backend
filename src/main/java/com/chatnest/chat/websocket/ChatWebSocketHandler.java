@@ -35,9 +35,12 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     private final StickerService stickerService; 
     private final MessageService messageService;
     private final ObjectMapper mapper;
+    private final com.chatnest.chat.service.FileStorageService fileStorage;
 
     public ChatWebSocketHandler(SessionRegistry registry, RoomService roomService, ChatProperties chatProperties,
-                                TicketService ticketService,StickerService stickerService, MessageService messageService, ObjectMapper mapper) {
+                                TicketService ticketService,StickerService stickerService, MessageService messageService, ObjectMapper mapper,
+                                com.chatnest.chat.service.FileStorageService fileStorage) {
+        this.fileStorage = fileStorage;
         this.roomService = roomService;
         this.registry = registry;
         this.chatProperties = chatProperties;
@@ -113,6 +116,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
                 }
                 broadcast(roomId, WsMessage.sticker(nickname, in.stickerId()));
             }
+            case "IMAGE", "FILE" -> handleAttachment(session, roomId, userId, nickname, in.content());
             default -> sendTo(session, WsMessage.error("Loại tin nhắn không hỗ trợ: " + in.type()));
         }
     }
@@ -132,8 +136,22 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
         
         //sender lấy từ vé, không thấy thông tin từ client
-        messageService.save(roomId, userId, nickname, "CHAT_MESSAGE", content);
+        messageService.save(roomId, userId, nickname, content, "CHAT_MESSAGE");
         broadcast(roomId, WsMessage.chat(nickname, content));
+    }
+
+    /** Client đã upload qua HTTP, ở đây chỉ nhận id rồi báo cho cả phòng. */
+    private void handleAttachment(WebSocketSession session, String roomId, String userId, String nickname, String fileId) throws Exception {
+        // Loại, tên, dung lượng lấy từ database, không tin client; file phải thuộc đúng phòng này
+        var found = fileStorage.find(fileId).filter(f -> f.roomId().equals(roomId));
+        if (found.isEmpty()) {
+            sendTo(session, WsMessage.error("Không tìm thấy file trong phòng này"));
+            return;
+        }
+        var f = found.get();
+        String content = mapper.writeValueAsString(Map.of("id", f.id(), "name", f.name(), "size", f.size()));
+        messageService.save(roomId, userId, nickname, content, f.kind());
+        broadcast(roomId, WsMessage.attachment(f.kind(), nickname, content));
     }
 
     @Override

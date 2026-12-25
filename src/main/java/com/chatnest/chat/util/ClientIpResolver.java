@@ -38,7 +38,7 @@ public final class ClientIpResolver {
         // tin cậy proxy, ghi đè giá trị
         for(int i =parts.length -1 ; i>=0; i--) {
             String ip = parts[i].trim();
-            if(!isValidIp(ip)) {
+            if(isValidIp(ip)) {
                 return ip;
             }
         }

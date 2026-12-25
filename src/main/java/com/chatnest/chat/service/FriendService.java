@@ -42,8 +42,13 @@ public class FriendService {
     private final JdbcTemplate jdbc;
     private final Map<String, ArrayDeque<Long>> searchHits = new ConcurrentHashMap<>();
 
-    public FriendService(JdbcTemplate jdbc) {
+    /** false khi đang tắt xác thực email: tìm được cả tài khoản chưa xác thực. */
+    private final boolean verifyEnabled;
+
+    public FriendService(JdbcTemplate jdbc,
+                         @org.springframework.beans.factory.annotation.Value("${app.verify.enabled:false}") boolean verifyEnabled) {
         this.jdbc = jdbc;
+        this.verifyEnabled = verifyEnabled;
     }
 
     /* ======================= đọc ======================= */
@@ -110,7 +115,7 @@ public class FriendService {
                 LEFT JOIN friendships f
                        ON LEAST(f.requester_id, f.addressee_id) = LEAST(u.id, ?)
                       AND GREATEST(f.requester_id, f.addressee_id) = GREATEST(u.id, ?)
-                WHERE u.id <> ? AND u.email_verified = TRUE AND strpos(u.username_lower, ?) > 0
+                WHERE u.id <> ? AND (u.email_verified = TRUE OR ?) AND strpos(u.username_lower, ?) > 0
                 ORDER BY (u.username_lower = ?) DESC, u.username_lower
                 LIMIT 10
                 """,
@@ -125,7 +130,7 @@ public class FriendService {
                     return new SearchDto(rs.getString("id"), rs.getString("username"), relation,
                             hasRow && !relation.equals("FRIEND") ? requestId : null);
                 },
-                me, me, me, q, q);
+                me, me, me, !verifyEnabled, q, q);
     }
 
     /* ======================= ghi ======================= */
@@ -137,8 +142,8 @@ public class FriendService {
     public String sendRequest(String me, String targetUsername) {
         String name = targetUsername == null ? "" : targetUsername.strip().toLowerCase(Locale.ROOT);
         List<Target> found = jdbc.query(
-                "SELECT id, username FROM users WHERE username_lower = ? AND email_verified = TRUE",
-                (rs, i) -> new Target(rs.getString("id"), rs.getString("username")), name);
+                "SELECT id, username FROM users WHERE username_lower = ? AND (email_verified = TRUE OR ?)",
+                (rs, i) -> new Target(rs.getString("id"), rs.getString("username")), name, !verifyEnabled);
         if (found.isEmpty()) {
             throw new FriendException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "Không tìm thấy người dùng này");
         }

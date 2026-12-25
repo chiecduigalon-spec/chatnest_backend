@@ -56,6 +56,7 @@ public class EmailVerificationService {
     private final int cooldownSeconds;
     private final int maxSendsPerHour;
     private final int unverifiedTtlHours;
+    private final boolean verifyEnabled;
 
     public EmailVerificationService(
             JdbcTemplate jdbc,
@@ -65,8 +66,10 @@ public class EmailVerificationService {
             @Value("${app.verify.max-attempts:5}") int maxAttempts,
             @Value("${app.verify.resend-cooldown-seconds:60}") int cooldownSeconds,
             @Value("${app.verify.max-sends-per-hour:5}") int maxSendsPerHour,
-            @Value("${app.verify.unverified-ttl-hours:24}") int unverifiedTtlHours
+            @Value("${app.verify.unverified-ttl-hours:24}") int unverifiedTtlHours,
+            @Value("${app.verify.enabled:false}") boolean verifyEnabled
     ) {
+        this.verifyEnabled = verifyEnabled;
         this.jdbc = jdbc;
         this.mail = mail;
         this.secret = secret.getBytes(StandardCharsets.UTF_8);
@@ -262,6 +265,11 @@ public class EmailVerificationService {
 
     @Scheduled(fixedDelay = 3_600_000)
     public void deleteStaleUnverifiedUsers() {
+
+        // Đang tắt xác thực email thì KHÔNG được xóa tài khoản chưa xác thực
+        if (!verifyEnabled) {
+            return;
+        }
 
         try {
             int n = jdbc.update(

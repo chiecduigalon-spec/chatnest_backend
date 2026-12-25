@@ -16,7 +16,8 @@ import { initFriendsController } from "./modules/friends/friends.ctrl.js";
 // Khởi tạo các bộ điều khiển giao diện
 initLoader();
 initAuthController();
-initVerifyController();
+// Tạm tắt màn hình nhập mã vì backend chưa gửi mã (bật lại cùng app.verify.enabled)
+// initVerifyController();
 initShellController();
 initLobbyController();
 initModalController();
