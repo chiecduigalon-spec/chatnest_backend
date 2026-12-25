@@ -1,0 +1,1 @@
+ALTER TABLE rooms ALTER COLUMN creator_id TYPE VARCHAR(64);
