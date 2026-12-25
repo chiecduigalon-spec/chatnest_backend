@@ -35,6 +35,7 @@ async function request(url, { method = 'GET', body } = {}) {
   const API = API_BASE + url;
   const res = await fetch(API, {
     method,
+    credentials:'include',
     headers,
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -54,8 +55,8 @@ async function request(url, { method = 'GET', body } = {}) {
 
 async function auth(path, payload) {
   const data = await request(path, { method: 'POST', body: payload });
-  localStorage.setItem(TOKEN_KEY, data.token);
-  localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(data.user));
   return data;
 }
 
@@ -69,6 +70,8 @@ export const getRoom = (roomId) =>
 export const createRoom = (name, nickname, maxSize, password) =>
   request('/api/rooms', {
     method: 'POST',
+    credentials: 'include',
+    headers: {'Content-Type': 'application.json'},
     body: { name, nickname, maxSize: maxSize ? Number(maxSize) : null, password: password || null },
   });
 export const joinRoom = (roomId, nickname, password) =>

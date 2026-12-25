@@ -32,7 +32,8 @@ function handleClick(event) {
   const mount = document.getElementById("mount-main");
   if (!button || !mount || !mount.contains(button)) return;
   logout();
-  sessionStorage.removeItem("chat_session");
+  localStorage.clear();
+  sessionStorage.clear();
   setToken(null);
   setUser(null);
   document.dispatchEvent(new CustomEvent("app:navigate", { detail: { view: "auth" } }));

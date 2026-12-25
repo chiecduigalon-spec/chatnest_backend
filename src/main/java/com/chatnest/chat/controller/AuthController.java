@@ -12,6 +12,8 @@ import com.chatnest.chat.util.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -47,17 +49,27 @@ public class AuthController {
     @PostMapping("/login")
     public AuthResponse login(
             @Valid @RequestBody LoginRequest request,
-            HttpServletRequest http
+            HttpServletRequest http,
+            HttpServletResponse servletResponse
     ) {
+        // 1. Kiểm tra xác thực email 
+        emailVerification.requireVerifiedByIdentifier(request.identifier());
+
+        // 2. Đăng nhập
         AuthResponse response = authService.login(
                 request,
                 ClientIpResolver.getClientIp(http)
         );
 
-        // Kiểm tra xác thực email bằng username hoặc email.
-        emailVerification.requireVerifiedByIdentifier(
-                request.identifier()
-        );
+        // 3. Gắn token vào HttpOnly Cookie 
+        ResponseCookie cookie = ResponseCookie.from("token", response.token())
+                .httpOnly(true)
+                .secure(true)      // Render chạy HTTPS
+                .sameSite("Lax")   // Dùng "None" nếu frontend và backend khác domain
+                .path("/")
+                .build();          // Không đặt maxAge -> đóng trình duyệt tự xóa
+
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
 
         return response;
     }
