@@ -10,6 +10,7 @@ import com.chatnest.chat.service.AuthService;
 import com.chatnest.chat.service.EmailVerificationService;
 import com.chatnest.chat.util.ClientIpResolver;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
