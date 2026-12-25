@@ -42,7 +42,7 @@ public class AuthController {
         AuthResponse response = authService.register(request);
 
         // Gửi mã xác thực tới email vừa đăng ký.
-        emailVerification.startForUsername(request.username());
+        // emailVerification.startForUsername(request.username());
 
         return response;
     }
@@ -54,7 +54,7 @@ public class AuthController {
             HttpServletResponse servletResponse
     ) {
         // 1. Kiểm tra xác thực email 
-        emailVerification.requireVerifiedByIdentifier(request.identifier());
+        // emailVerification.requireVerifiedByIdentifier(request.identifier());
 
         // 2. Đăng nhập
         AuthResponse response = authService.login(
