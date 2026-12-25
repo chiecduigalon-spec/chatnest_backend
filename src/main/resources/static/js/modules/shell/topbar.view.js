@@ -4,7 +4,7 @@ export function renderTopbar(activeView = "lobby") {
   const activeSection = activeView === "room" ? "lobby" : activeView;
   const links = topbarItems.map(({ label, view, icon }) => {
     const active = view === activeSection;
-    const enabled = view === "lobby" || view === "profile";
+    const enabled = view === "lobby" || view === "profile" || view === "friends";
     return `<button class="topbar__item${active ? " topbar__item--active" : ""}"
       type="button"${enabled ? ` data-view="${view}"` : " disabled"}
       aria-label="${label}"${active ? ' aria-current="page"' : ""}>

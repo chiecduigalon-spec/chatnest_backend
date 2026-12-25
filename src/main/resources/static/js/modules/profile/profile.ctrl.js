@@ -27,11 +27,16 @@ function handleSubmit(event) {
   status.textContent = "Đã lưu thay đổi.";
 }
 
-function handleClick(event) {
+async function handleClick(event) {
   const button = event.target.closest("[data-logout]");
   const mount = document.getElementById("mount-main");
   if (!button || !mount || !mount.contains(button)) return;
-  logout();
+  try {
+    await logout();
+  } catch {
+    alert("Không đăng xuất được, hãy kiểm tra mạng rồi thử lại.");
+    return;
+  }
   localStorage.clear();
   sessionStorage.clear();
   setToken(null);

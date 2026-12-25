@@ -19,18 +19,17 @@ export const WS_BASE = isSameOrigin
   : "ws://localhost:8080";
 
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const getUser = () => JSON.parse(localStorage.getItem(USER_KEY) || 'null');
 
-export function logout() {
+// Token nằm trong cookie HttpOnly: trình duyệt tự gửi, JavaScript không đọc được
+export async function logout() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
+  await fetch(API_BASE + '/api/auth/logout', { method: 'POST', credentials: 'include' });
 }
 
 async function request(url, { method = 'GET', body } = {}) {
   const headers = { 'Content-Type': 'application/json' };
-  const token = getToken();
-  if (token) headers['Authorization'] = 'Bearer ' + token;
 
   const API = API_BASE + url;
   const res = await fetch(API, {
@@ -44,7 +43,6 @@ async function request(url, { method = 'GET', body } = {}) {
   try { data = await res.json(); } catch { /* body rỗng */ }
 
   if (!res.ok) {
-    if (res.status === 401 && token) logout();      // token hết hạn
     const err = new Error(data?.message || 'Có lỗi xảy ra');
     err.code = data?.code;
     err.status = res.status;

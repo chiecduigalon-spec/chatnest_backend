@@ -1,5 +1,6 @@
 
-import { getToken, API_BASE } from "../../api/api-client.js";
+import { API_BASE } from "../../api/api-client.js";
+import { getState } from "../../core/state.js";
 
 /*
  * Kết bạn:
@@ -42,20 +43,7 @@ const ui = {
 /* ====================== TOKEN VÀ GỌI API ====================== */
 
 async function api(method, path, body) {
-  const token = getToken();
-
-  if (!token) {
-    const error = new Error(
-      "Hãy đăng nhập bằng tài khoản để dùng tính năng bạn bè."
-    );
-
-    error.code = "NO_TOKEN";
-    throw error;
-  }
-
-  const headers = {
-    Authorization: "Bearer " + token,
-  };
+  const headers = {};
 
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -64,6 +52,7 @@ async function api(method, path, body) {
   const res = await fetch(`${API_BASE}/api/friends${path}`, {
     method,
     headers,
+    credentials: "include",
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
@@ -125,7 +114,7 @@ async function refresh() {
 }
 
 async function pollBadge() {
-  if (!getToken()) {
+  if (!getState().user) {
     lastIncoming = 0;
     applyBadge();
     return;

@@ -199,7 +199,7 @@ function renderChatItem(m) {
 
 async function loadHistory(roomId) {
   try {
-    const res = await fetch(`${BACKEND_BASE}/api/rooms/${encodeURIComponent(roomId)}/messages?limit=50`);
+    const res = await fetch(`${BACKEND_BASE}/api/rooms/${encodeURIComponent(roomId)}/messages?limit=50`, { credentials: "include" });
     if (!res.ok) return;
     const list = await res.json();
     list.forEach(renderChatItem);

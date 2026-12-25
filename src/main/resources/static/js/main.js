@@ -1,6 +1,6 @@
 
-import { getToken, me } from "./api/api-client.js";
-import { setToken, setUser } from "./core/state.js";
+import { me } from "./api/api-client.js";
+import { setUser } from "./core/state.js";
 
 import { initRouter } from "./core/router.js";
 import { initAuthController } from "./modules/auth/auth.ctrl.js";
@@ -31,14 +31,8 @@ initFriendsController();
 initRouter();
 
 async function restoreSession() {
-  const token = getToken();
-
-  if (!token) return;
-
   try {
     const user = await me();
-
-    setToken(token);
 
     setUser({
       id: user.id,
@@ -52,7 +46,7 @@ async function restoreSession() {
       })
     );
   } catch (error) {
-    console.error("Không thể xác thực phiên đăng nhập.", error);
+    if (error.status !== 401) console.error("Không thể xác thực phiên đăng nhập.", error);
   }
 }
 

@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.chatnest.chat.dto.request.CreateRoomRequest;
@@ -21,9 +20,8 @@ import com.chatnest.chat.model.Room;
 import com.chatnest.chat.service.RoomService;
 import com.chatnest.chat.service.TicketService;
 import com.chatnest.chat.util.ClientIpResolver;
-import com.chatnest.chat.service.JwtService;
+import com.chatnest.chat.security.PrincipalResolver;
 
-import com.chatnest.chat.exception.UnauthorizedException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -35,12 +33,13 @@ public class RoomController {
 
     private final RoomService roomService;
     private final TicketService ticketService;
-    private final JwtService jwtService;
+    private final PrincipalResolver principalResolver;
     //constructor
-    public RoomController(RoomService roomService, TicketService ticketService, JwtService jwtService) {
+    public RoomController(RoomService roomService, TicketService ticketService,
+                          PrincipalResolver principalResolver) {
         this.roomService = roomService;
         this.ticketService = ticketService;
-        this.jwtService = jwtService;
+        this.principalResolver = principalResolver;
     }
     @PostMapping
     public ResponseEntity<RoomResponse> createRoom(@Valid @RequestBody CreateRoomRequest request, HttpServletRequest http) {
@@ -52,16 +51,13 @@ public class RoomController {
     }
 
     @PostMapping("/{roomId}/join")
-    public JoinRoomResponse joinRoom(@PathVariable String roomId, @Valid @RequestBody JoinRoomRequest request, @RequestHeader(value ="Authorization", required = false) String authHeader) {
-        if(authHeader == null || !authHeader.startsWith("Bearer ")){
-            throw new UnauthorizedException("Thiếu hoặc sai token đăng nhập");
-        }
+    public JoinRoomResponse joinRoom(@PathVariable String roomId, @Valid @RequestBody JoinRoomRequest request, HttpServletRequest http) {
+        // Đọc token từ header Authorization hoặc từ cookie
+        String userId = principalResolver.require(http).id().substring(2);
 
-        String token = authHeader.substring(7).trim();
-        JwtService.TokenData data = jwtService.parse(token).orElseThrow(() -> new UnauthorizedException("Token không hợp lệ hoặc hết hạn"));
-        
         Room room = roomService.joinRoom(request, roomId);
-        String ticket = ticketService.issue(room.getId(), data.userId(), request.nickname().trim());
+        room.setOwner(request.nickname().trim(), userId);
+        String ticket = ticketService.issue(room.getId(), userId, request.nickname().trim());
         return new JoinRoomResponse(RoomResponse.from(room), ticket);
     }
 
@@ -81,7 +77,13 @@ public class RoomController {
     }
 
     @DeleteMapping("/{roomId}/members/{nickname}")
-    public ResponseEntity<Void> leaveRoom(@PathVariable String roomId, @PathVariable String nickname) {
+    public ResponseEntity<Void> leaveRoom(@PathVariable String roomId, @PathVariable String nickname, HttpServletRequest http) {
+        // Chỉ chính chủ mới được xóa nickname của mình khỏi phòng
+        String userId = principalResolver.require(http).id().substring(2);
+        if (!roomService.getRoom(roomId).isOwner(nickname, userId)) {
+            throw new com.chatnest.chat.exception.ApiException(org.springframework.http.HttpStatus.FORBIDDEN,
+                    "FORBIDDEN", "Bạn không được xóa người khác khỏi phòng");
+        }
         roomService.leaveRoom(roomId, nickname);
         return ResponseEntity.noContent().build();
     }

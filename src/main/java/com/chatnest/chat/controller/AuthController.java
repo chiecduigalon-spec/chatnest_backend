@@ -37,12 +37,15 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
+    public AuthResponse register(@Valid @RequestBody RegisterRequest request,
+                                 HttpServletResponse servletResponse) {
 
         AuthResponse response = authService.register(request);
 
         // Gửi mã xác thực tới email vừa đăng ký.
         // emailVerification.startForUsername(request.username());
+
+        setTokenCookie(servletResponse, response.token());
 
         return response;
     }
@@ -62,17 +65,30 @@ public class AuthController {
                 ClientIpResolver.getClientIp(http)
         );
 
-        // 3. Gắn token vào HttpOnly Cookie 
-        ResponseCookie cookie = ResponseCookie.from("token", response.token())
-                .httpOnly(true)
-                .secure(true)      // Render chạy HTTPS
-                .sameSite("Lax")   // Dùng "None" nếu frontend và backend khác domain
-                .path("/")
-                .build();          // Không đặt maxAge -> đóng trình duyệt tự xóa
-
-        servletResponse.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        // 3. Gắn token vào HttpOnly Cookie
+        setTokenCookie(servletResponse, response.token());
 
         return response;
+    }
+
+    /** Đăng xuất: trình duyệt không tự xóa được cookie HttpOnly nên server phải xóa. */
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(HttpServletResponse servletResponse) {
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, tokenCookie("").maxAge(0).build().toString());
+    }
+
+    private static void setTokenCookie(HttpServletResponse servletResponse, String token) {
+        // Không đặt maxAge -> đóng trình duyệt tự xóa
+        servletResponse.addHeader(HttpHeaders.SET_COOKIE, tokenCookie(token).build().toString());
+    }
+
+    private static ResponseCookie.ResponseCookieBuilder tokenCookie(String value) {
+        return ResponseCookie.from("token", value)
+                .httpOnly(true)
+                .secure(true)      // Render chạy HTTPS
+                .sameSite("Lax")   // chặn trang web khác gửi kèm cookie
+                .path("/");
     }
 
     /** Kiểm tra token còn hiệu lực và lấy thông tin tài khoản. */

@@ -21,6 +21,13 @@ public class Room {
     @Transient
     private final Set<String> members= ConcurrentHashMap.newKeySet();
 
+    /** nickname (chữ thường) -> id tài khoản đã vào phòng bằng nickname đó */
+    @Transient
+    private final java.util.Map<String, String> owners = new ConcurrentHashMap<>();
+    public void setOwner(String nickname, String userId) { owners.put(nickname.toLowerCase(java.util.Locale.ROOT), userId); }
+    public boolean isOwner(String nickname, String userId) { return userId.equals(owners.get(nickname.toLowerCase(java.util.Locale.ROOT))); }
+    public boolean hasUser(String userId) { return owners.containsValue(userId); }
+
     @Transient
     private volatile boolean matchmaking;     // true = phòng ghép ngẫu nhiên
     public boolean isMatchmaking() { return matchmaking; }
@@ -74,6 +81,7 @@ public class Room {
     public synchronized boolean leave(String nickname) {
         boolean removed= members.removeIf(m-> m.equalsIgnoreCase(nickname));
         if(removed) {
+            owners.remove(nickname.toLowerCase(java.util.Locale.ROOT));
             touch();
         }
         return removed;
